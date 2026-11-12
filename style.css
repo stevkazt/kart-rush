@@ -1058,6 +1058,10 @@ input { -webkit-user-select: text; user-select: text; -webkit-touch-callout: def
 .hs-blue { background: radial-gradient(circle, #fff 0 22%, transparent 26%), radial-gradient(circle at 35% 30%, #b8d0ff, #1747c9); }
 .hs-bullet { width: 32px; height: 18px; margin: 8px 0; border-radius: 4px 14px 14px 4px; border-width: 1.5px;
   background: linear-gradient(90deg, #2a2b33 0 12%, #eef0f4 12% 40%, #2a6bff 40% 48%, #eef0f4 48% 68%, #e8322f 68%); }
+.help-badge { grid-column: 1 / -1; text-align: center; margin: 14px 0 4px; }
+.help-badge img { max-width: 100%; height: auto; }
+#app:not(.vertical) .help-badge { margin: 6px 0 0; }
+#app:not(.vertical) .help-badge img { width: 150px; } /* sideways: under the tabs, small */
 .help-card, .help-card .tile { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.6); }
 
 
