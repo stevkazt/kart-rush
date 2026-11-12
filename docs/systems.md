@@ -2,6 +2,13 @@
 
 Moved out of CLAUDE.md (2026-10-17). Rocket start, effects, sound, items, karts, AI, places.
 
+- **Item names on screen (build 79, before sharing it publicly):** the code keeps Mario Kart's names, the game doesn't.
+  `mushroom` = Nitro (a blue can), `triple` = Triple Nitro, `banana` = Goo (a lime puddle), `green`/`red`/`blue` = pucks
+  (blue has an antenna), `star` = Super (lightning icon, gold flicker instead of a rainbow), `bullet` = Jet (white, red
+  nose, no eyes), item boxes carry a gift ribbon instead of '?'. Keep new items and looks clear of Nintendo's.
+- **Gore: removed (build 79).** No setting and no age on the hello screen (the profile is just the name). The effects are
+  still in the code behind `goreOn()`, which is true only with `kartrush.gorefilm` on a debug build (`test.sh film`).
+
 - **Rocket start:** GAS first pressed within `rocketWindow` (1 s) before GO and held = `rocketBoost`; held since
   before `rocketEarly` (1.8 s) = `stall` (no power). A tip shows at the countdown (`#tip`). AIs don't rocket.
 - **Effects (`fx`, section 1g):** one `THREE.Points` ShaderMaterial pool (220) for drift smoke, grass dust and hit

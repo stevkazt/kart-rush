@@ -307,6 +307,13 @@ const sfx = {
     noiseHit(now(), 0.2, { freq: 1200, vol: 0.4 });
   },
   /** What a hit sounds like per item (`what` from spinOut), `v` 0..1 loudness: a squish, a thud, a boom, a bonk. */
+  crate(v = 1) { // a wooden crate breaking
+    if (!ready()) return;
+    const t = now();
+    noiseHit(t, 0.1, { freq: 1500, type: 'bandpass', vol: 0.5 * v, q: 1.5 });
+    tone(170, t, 0.09, { type: 'square', vol: 0.18 * v, slide: 0.5 });
+    for (let i = 1; i < 4; i++) noiseHit(t + i * 0.035, 0.05, { freq: 2400 - i * 400, type: 'bandpass', vol: 0.2 * v, q: 4 });
+  },
   hit(what, v = 1) {
     if (!ready()) return;
     const t = now();

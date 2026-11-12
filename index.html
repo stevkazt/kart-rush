@@ -120,7 +120,7 @@
         <p id="build"></p>
       </div>
 
-      <!-- First launch (or EDIT from the title): name + age, saved per device (kartrush.profile) -->
+      <!-- First launch (or EDIT from the title): the name, saved per device (kartrush.profile) -->
       <div id="hello-screen" class="screen screen-col" hidden>
         <div class="pick-title">HELLO, RACER!</div>
         <!-- readonly + inputmode none: the iOS keyboard would open upright while the game is turned sideways
@@ -128,8 +128,6 @@
         <form id="hello-form" class="hello-form" autocomplete="off" novalidate>
           <label class="field"><span class="setting-label">YOUR NAME</span>
             <input id="hello-name" type="text" maxlength="12" readonly inputmode="none" placeholder="Name"></label>
-          <label class="field field-age"><span class="setting-label">AGE (FOR GORE)</span>
-            <input id="hello-age" type="text" maxlength="3" readonly inputmode="none" placeholder="Age"></label>
           <button id="btn-hello" type="button" class="btn-primary btn-go" aria-label="Let's race"><i data-icon="go"></i></button>
         </form>
         <p id="hello-error" class="hello-error"></p>
@@ -214,7 +212,7 @@
           <div class="help-col help-items">
             <h3>ITEMS</h3>
             <div class="help-grid g4">
-              <div class="tile"><span class="hi hs hs-green"></span><b>GREEN</b><small>Bounces twice, then pops</small></div><div class="tile"><span class="hi hs hs-red"></span><b>RED</b><small>Homes in on the kart ahead</small></div><div class="tile"><span class="hi hs hs-blue"></span><b>BLUE</b><small>Hunts the leader</small></div><div class="tile"><span class="hi"><i data-icon="banana"></i></span><b>BANANA</b><small>Drop it, spin them out</small></div><div class="tile"><span class="hi"><i data-icon="mushroom"></i></span><b>MUSHROOM</b><small>Speed boost</small></div><div class="tile"><span class="hi hi-triple"><i data-icon="mushroom"></i><em>x3</em></span><b>TRIPLE</b><small>Three speed boosts</small></div><div class="tile"><span class="hi"><i data-icon="shield"></i></span><b>SHIELD</b><small>Blocks one hit</small></div><div class="tile"><span class="hi"><i data-icon="star"></i></span><b>STAR</b><small>Invincible and fast</small></div><div class="tile"><span class="hi hs hs-bullet"></span><b>BULLET</b><small>Rockets you ahead</small></div><div class="tile"><span class="hi hs hs-bomb"></span><b>BOMB</b><small>Drop it, blasts anyone close</small></div>
+              <div class="tile"><span class="hi hs hs-green"></span><b>GREEN</b><small>Bounces twice, then pops</small></div><div class="tile"><span class="hi hs hs-red"></span><b>RED</b><small>Homes in on the kart ahead</small></div><div class="tile"><span class="hi hs hs-blue"></span><b>BLUE</b><small>Hunts the leader</small></div><div class="tile"><span class="hi"><i data-icon="banana"></i></span><b>GOO</b><small>Drop it, they slide out</small></div><div class="tile"><span class="hi"><i data-icon="mushroom"></i></span><b>NITRO</b><small>Speed boost</small></div><div class="tile"><span class="hi hi-triple"><i data-icon="mushroom"></i><em>x3</em></span><b>TRIPLE NITRO</b><small>Three speed boosts</small></div><div class="tile"><span class="hi"><i data-icon="shield"></i></span><b>SHIELD</b><small>Blocks one hit</small></div><div class="tile"><span class="hi"><i data-icon="star"></i></span><b>SUPER</b><small>Invincible and fast</small></div><div class="tile"><span class="hi hs hs-bullet"></span><b>JET</b><small>Flies you ahead</small></div><div class="tile"><span class="hi hs hs-bomb"></span><b>BOMB</b><small>Drop it, blasts anyone close</small></div>
             </div>
           </div>
         </div>
@@ -282,13 +280,6 @@
                 </div>
               </div>
               <p class="set-note upright-only">Upright is always Easy: your kart accelerates by itself.</p>
-              <div id="gore-row" class="set-row" hidden>
-                <span class="setting-label">GORE (13+)</span>
-                <div id="gore-pick" class="track-pick">
-                  <button class="trk" data-gore="0">Off</button>
-                  <button class="trk" data-gore="1">On</button>
-                </div>
-              </div>
             </section>
           </div>
         </div>

@@ -27,6 +27,7 @@ const CFG = {
   physicsStep: 1 / 60,
   maxSubSteps: 5,
   gravity: -20,
+  introShots: false, // the opening look round a track (user 78.13: a good idea, badly executed; off until it's reworked). Each track's `intro` stays.
   laps: 3,
 
   track: {
@@ -173,6 +174,9 @@ const CFG = {
       ],
       bumps: [[100, 36, 1.3]],
       bankRuns: [[840, 905, 3, 20, 20]],
+      // The Alley (78.1, hidden 78.9; user: too easy to spot): a gap in the stacks on the outside of the bend, then a curve into the middle of the Yard, so from the road it looks like a dead end. Skips the zigzag. Narrow, and the crates in it have to be weaved through. `hidden`: no sign, not on the minimap.
+      cut: { points: [[131, -70], [134, -58], [136, -46], [134, -33], [127, -20], [122, -4], [124, 12], [131, 26], [136, 42], [135, 58], [132, 74], [130.5, 88]], halfWidth: 5.5, mouth: 6, look: 'yard', hidden: true },
+      obstacles: [[66, 1.8, 'crate', 1], [84, -1.8, 'crate', 1], [102, 1.8, 'crate', 1], [120, -1.8, 'crate', 1], [138, 1.8, 'crate', 1]], // [sample, lane, kind, on the cut]; all past the curve, out of sight from the road
       boxRows: [140, 345, 530, 790, 1000],
       pads: [[35, 0], [460, 0], [770, -2], [960, 2]],
       surfaces: [[240, 432, [0x8f9192, 0x88898a]], [560, 725, [0x8b8278, 0x847b71]]], // the yard's concrete, the old town's cobbles
@@ -199,8 +203,11 @@ const CFG = {
       ],
       bumps: [[340, 24, 1.2]],
       banks: [[741, 24, 6]],
+      // The ruins road (78.1): a real fork, as long as the road it leaves and taken by the bots too. Its own item boxes, and fallen stones to get round; the main road is a clean, wider sweep.
+      cut: { points: [[-149, 80], [-157.1, 57.9], [-148.1, 35.2], [-126.1, 24.5], [-103.6, 16.4], [-84, 1], [-70.5, -19.9], [-64.5, -44.1], [-66.5, -67.9], [-75.4, -91.2], [-72.6, -115.4], [-53.8, -131.2]], halfWidth: 7.5, mouth: 9, look: 'road', fork: true, boxes: [150] },
+      obstacles: [[100, 2.2, 'stone', 1], [205, -2.2, 'stone', 1]],
       boxRows: [90, 300, 620, 800, 1040, 1260],
-      pads: [[30, 0], [460, 0], [795, 0], [1070, 0]],
+      pads: [[30, 0], [460, 0], [795, 0], [1052, 0]], // (the last one ahead of the fork, so it serves both sides)
       temple: [929, 981], ropePosts: [490, 530], // where buildJungle puts the pyramid and the bridge's portals
       surfaces: [[490, 532, [0x8a6a48, 0x7d5f40]], [915, 995, [0xb7aa8e, 0xada085]]], // planks on the bridge, flagstones through the temple
       edgeDefault: 'hedge',
@@ -225,6 +232,7 @@ const CFG = {
       dark: [[385, 1218], [1398, 1573]],
       cavern: [737, 865], sump: [582, 697], drill: [915, 1020], grotto: [1063, 1208], cartRails: [[400, 585], [1408, 1563]],
       bankRuns: [[235, 350, 5, 22, 22], [572, 708, 8, 28, 28], [903, 1032, 7, 26, 26]],
+      obstacles: [[1330, 0, 'cart']], // an ore cart crossing the road in the open pit (78.1)
       boxRows: [120, 430, 712, 1040, 1293, 1483],
       pads: [[40, 0], [440, 0], [902, 0], [1243, 0], [1503, 0]],
       surfaces: [[749, 855, [0x8a6a48, 0x7d5f40]]], // planks on the trestle
@@ -553,7 +561,7 @@ const app = $('app');
 // Debug tools (the DEBUG panel, the Test Lab track): on the LAN server (plain http) only (72.8). On the hosted copy, 5 quick taps on the build label switch them on for this phone.
 const DEBUG_KEY = 'kartrush.debug';
 const DEBUG = location.protocol === 'http:' || (() => { try { return localStorage.getItem(DEBUG_KEY) === '1'; } catch { return false; } })();
-const VERSION_N = '78'; // the build shown on the title screen + in the race log: main number = sw.js VERSION, then +.1 for every change Claude makes (so the user can confirm the latest is running)
+const VERSION_N = '79'; // the build shown on the title screen + in the race log: main number = sw.js VERSION, then +.1 for every change Claude makes (so the user can confirm the latest is running)
 const canvas = $('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
@@ -769,6 +777,7 @@ function loadTrack(id) {
   Object.assign(track, { id, def });
   theme = th.build(track);
   itemVis = buildItemVisuals();
+  buildObstacles();
   minimap.layout();
 }
 
@@ -1000,7 +1009,7 @@ function roadPoint(i, lat, up = 0, out = new THREE.Vector3()) {
  * the main samples it skips, evenly (cutIndex), so laps, places and resets carry on; a reset puts it back on the main road. Its own colliders and walls;
  * the main rail opens wherever the cut's mouth runs through it. AIs stay on the main road.
  */
-function buildCut({ points, halfWidth, mouth, dip = 0, dust = 0 }, data) {
+function buildCut({ points, halfWidth, mouth, dip = 0, dust = 0, look = dust ? 'dust' : 'ice', fork = false, boxes = [], hidden = false }, data) {
   const T = CFG.track, { samples: road, spacing } = data;
   const curve = new THREE.CatmullRomCurve3(points.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
   const n = Math.ceil(curve.getLength() / spacing) + 1, samples = curve.getSpacedPoints(n - 1);
@@ -1023,7 +1032,12 @@ function buildCut({ points, halfWidth, mouth, dip = 0, dust = 0 }, data) {
     normals.push({ x: tangents[i].z, y: 0, z: -tangents[i].x });
     w[i] = lerp(halfWidth, mouth, 1 - smoothstep(0, 22, Math.min(i, n - 1 - i) * spacing)); // wide where it meets the road
   }
-  const cut = { n, samples, tangents, normals, w, from, to, inRoad, bank: new Float32Array(n), gap: new Uint8Array(n), dust, ice: samples.map((_, i) => smoothstep(leave - 4, leave + 12, i) * (dust || 1)) };
+  const cut = { n, samples, tangents, normals, w, from, to, inRoad, bank: new Float32Array(n), gap: new Uint8Array(n), dust, look, fork, boxes, hidden, fade: samples.map((_, i) => smoothstep(leave - 4, leave + 12, i)), radius: [] };
+  cut.ice = cut.fade.map((f) => f * (look === 'ice' ? 1 : dust)); // (the grip: only ice and dust slip)
+  for (let i = 0; i < n; i++) { // corner radius, for the bots on a fork
+    const a = tangents[Math.max(0, i - 3)], b = tangents[Math.min(n - 1, i + 3)], ang = Math.acos(clamp(a.x * b.x + a.z * b.z, -1, 1));
+    cut.radius.push(ang > 1e-4 ? (6 * spacing) / ang : Infinity);
+  }
   // The main rail stands aside for the mouths
   const open = { 1: new Uint8Array(data.N + 1), '-1': new Uint8Array(data.N + 1) };
   for (const sd of [1, -1]) for (let i = scanFrom; i <= scanTo; i++) {
@@ -1067,7 +1081,7 @@ function cutPoint(cut, i, lat, up = 0, out = new THREE.Vector3()) {
 /** The ice ribbon of a cut. Corners over the road dip under it, so the road's own edge draws the line where the ice begins. */
 function buildCutSurface(cut, P) {
   const pos = [], col = [], T = CFG.track, c = new THREE.Color(), edge = new THREE.Color(P.shoulder[0]);
-  const ICE = cut.dust ? [0xa39f96, 0x9b978e, 0xb3afa6] : [0xbfe2f1, 0xa9d6ec, 0xcbe8f4];
+  const ICE = { dust: [0xa39f96, 0x9b978e, 0xb3afa6], ice: [0xbfe2f1, 0xa9d6ec, 0xcbe8f4], yard: cut.hidden ? [0x9da09f, 0x959897, 0xa5a8a6] : [0x8f9192, 0x88898a, 0x9a9c9d], road: [P.road[0], P.road[1], P.road[0]] }[cut.look]; // (hidden: the yard's own ground, no edge, so it isn't a lane)
   const row = (i, lat) => { const p = cutPoint(cut, i, lat, 0.02).toArray(); if (cut.onRoad(p)) p[1] -= 0.32; return p; };
   const lats = [-1, -0.78, 0.78, 1];
   for (let i = 0; i < cut.n - 1; i++) {
@@ -1076,7 +1090,14 @@ function buildCutSurface(cut, P) {
       const p0 = row(i, lats[e] * wi), p1 = row(i, lats[e + 1] * wi), p2 = row(j, lats[e] * wj), p3 = row(j, lats[e + 1] * wj);
       if ([p0, p1, p2, p3].every(cut.onRoad)) continue; // the road itself is already there
       pos.push(...p0, ...p2, ...p1, ...p1, ...p2, ...p3);
-      c.set(ICE[e === 1 ? band : 2]).lerp(edge, (e === 1 ? 0 : 0.55) + (1 - cut.ice[i] / (cut.dust || 1)) * 0.45);
+      if (cut.hidden) c.set(ICE[band]);
+      else c.set(ICE[e === 1 ? band : 2]).lerp(edge, (e === 1 ? 0 : 0.55) + (1 - cut.fade[i]) * 0.45);
+      for (let v = 0; v < 6; v++) col.push(c.r, c.g, c.b);
+    }
+    if (cut.look === 'road' && i % 12 < 6 && cut.fade[i] > 0.5) { // the same centre dashes as the road it leaves
+      const a0 = cutPoint(cut, i, -0.18, 0.06).toArray(), a1 = cutPoint(cut, i, 0.18, 0.06).toArray(), b0 = cutPoint(cut, j, -0.18, 0.06).toArray(), b1 = cutPoint(cut, j, 0.18, 0.06).toArray();
+      pos.push(...a0, ...b0, ...a1, ...a1, ...b0, ...b1);
+      c.set(P.dash);
       for (let v = 0; v < 6; v++) col.push(c.r, c.g, c.b);
     }
   }
@@ -1106,6 +1127,21 @@ function cutIndex(k, prevIdx) {
 }
 /** How icy it is under a kart. */
 const iceUnder = (k) => (k.cut ? track.cut.ice[k.cutI] : track.ice[k.trackIdx]);
+/** The road's height under a kart, for anything it drops or fires. */
+const roadYUnder = (k, p) => (k.cut ? track.cut.samples[k.cutI].y : surfaceY(k.trackIdx, clampLane(k.trackIdx, lateral(k.trackIdx, p), 0)));
+/** The cut sample a shell at `p` is over, or -1 on the main road (the same test as cutIndex, with the shell's own last sample). */
+function cutSampleAt(p, prevIdx) {
+  const c = track.cut;
+  if (!c || prevIdx < c.from - 35 || prevIdx > c.to + 35) return -1;
+  let best = 0, bd = Infinity;
+  for (let i = 0; i < c.n; i += 2) { const d = (c.samples[i].x - p.x) ** 2 + (c.samples[i].z - p.z) ** 2; if (d < bd) { bd = d; best = i; } }
+  const reach = c.w[best] + CFG.track.curb + 1;
+  if (bd > reach * reach) return -1;
+  let j = c.from - 35, jd = Infinity;
+  for (let i = c.from - 35; i <= c.to + 35; i += 2) { const d = (track.samples[i].x - p.x) ** 2 + (track.samples[i].z - p.z) ** 2; if (d < jd) { jd = d; j = i; } }
+  const lat = lateral(j, p);
+  return Math.abs(lat) < railLat(j, lat) - 0.5 ? -1 : best;
+}
 
 /** Lateral offset (+ = left) of a world point from the centre line at sample i. */
 function lateral(i, p) {
@@ -1728,9 +1764,16 @@ function buildBarriers({ N, samples, normals, wL, wR, oL, oR, wallH, gap, railOp
   for (const sd of [1, -1]) for (let i = 0, n = 0; i < cut.n; i += STEP, n++) {
     const { x, z, y, free } = cut.wallAt(i, sd, 1.15);
     if (!free) continue;
+    if (cut.hidden) continue; // (its walls are the scenery: buildHarbour's containers)
+    if (cut.look === 'yard' || cut.look === 'road') { // a proper wall along the road: concrete in the port, a hedge in the jungle
+      const q = cut.wallAt(Math.min(i + STEP, cut.n - 1), sd, 0.45), p = cut.wallAt(i, sd, 0.45), len = Math.hypot(q.x - p.x, q.z - p.z) + 0.15, ry = Math.atan2(q.x - p.x, q.z - p.z), yard = cut.look === 'yard';
+      b.put(BOX, yard ? (n % 8 < 2 ? 0xe2b72e : 0xb5b7b2) : HEDGES[n % 3], (p.x + q.x) / 2, (p.y + q.y) / 2 + 0.2, (p.z + q.z) / 2, { ry, sx: yard ? 0.8 : 1.3, sy: yard ? 1.6 : 2.1 + (n % 4) * 0.08, sz: len });
+      continue;
+    }
     const kind = cut.dust ? 'rock' : cut.ice[i] > 0.9 ? 'ice' : 'snow', big = 1.05 + 0.25 * ((n * 7) % 5) / 4;
     b.put(LUMP, LUMPS[kind][n % 3], x, y + (kind === 'ice' ? 0.35 : 0.2), z, { ry: n * 1.7, sx: 1.25, sy: (kind === 'ice' ? 0.95 : 0.85) * big, sz: 2.3 });
   }
+  if (cut.hidden) return;
   const nose = Array.from({ length: cut.n }, (_, i) => i).find((i) => cut.wallAt(i, 1).free);
   const { x, z, y } = cut.wallAt(nose, 1), t = cut.tangents[nose];
   b.put(BOX, 0x4a3a30, x, y + 1.5, z, { sx: 0.25, sy: 3, sz: 0.25 });
@@ -2082,7 +2125,7 @@ function makeSky(horizon, mid, top, glow) {
 }
 
 /** Chevron boards on the rail on the outside of the tight corners (radius < 22 m), arrows the way it turns. */
-function buildChevrons({ N, normals, tangents, wL, wR, oL, oR, wallH, radius }) {
+function buildChevrons({ N, normals, tangents, wL, wR, oL, oR, wallH, radius, railOpen }) {
   const T = CFG.track;
   const chevTex = (() => {
     const c = document.createElement('canvas');
@@ -2110,7 +2153,7 @@ function buildChevrons({ N, normals, tangents, wL, wR, oL, oR, wallH, radius }) 
       const k = (i + d + N) % N;
       used[k] = 1;
       const lat = leftTurn ? -(wR[k] + oR[k] + T.curb + T.wallThickness / 2) : wL[k] + oL[k] + T.curb + T.wallThickness / 2;
-      boards.push({ k, lat, leftTurn });
+      if (!railOpen?.[leftTurn ? -1 : 1][k]) boards.push({ k, lat, leftTurn }); // (not across a shortcut's mouth: no rail there to stand on)
     }
   }
   if (boards.length) {
@@ -2546,8 +2589,8 @@ function buildHarbour(data) {
 
   // ---- The container yard: stacks along the zigzag, cranes and a ship on the east quay ----
   const BOXES = [0xc8452f, 0x2f6bb0, 0x3f8f57, 0xe2b72e, 0xe07b2a, 0x7c3f8f, 0xb9bdc0, 0x28708a];
-  const stack = (x, z, ry, tall) => {
-    if (floorDist(x, z).u < -1.5) return; // (not on the inside of a bend, over another piece of the road)
+  const stack = (x, z, ry, tall, force = false) => {
+    if (!force && floorDist(x, z).u < -1.5) return; // (not on the inside of a bend, over another piece of the road)
     for (let h = 0; h < tall; h++) {
       const c = BOXES[(rand() * BOXES.length) | 0];
       box(c, 2.5, 2.45, 6.1, x + (rand() - 0.5) * 0.3, -0.35 + 1.25 + h * 2.55, z + (rand() - 0.5) * 0.3, { ry: ry + (rand() - 0.5) * 0.03 }); // (a little short of the 2.55 spacing, so a stack reads as separate boxes)
@@ -2558,6 +2601,11 @@ function buildHarbour(data) {
       const f = frame(i, sd, 1.6 + row * 3.1);
       stack(f.x, f.z, f.ry, 1 + (((i * 7 + row * 5 + (sd > 0 ? 3 : 0)) * 13) % 3));
     }
+  }
+  const alley = data.cut; // stacks both sides of the Alley, like the Yard's
+  for (let i = 0; i < alley.n; i += 6) for (const sd of [1, -1]) { // ...right against its colliders, in place of a barrier: a gap between stacks, not a lane
+    const w = alley.wallAt(i, sd, 1.25), t = alley.tangents[i];
+    if (w.free) stack(w.x, w.z, Math.atan2(t.x, t.z), (i < 70 ? 2 : 1) + ((i * 11 + (sd > 0 ? 5 : 0)) % (i < 70 ? 2 : 3)), true); // (tall by the entrance: they hide the way in)
   }
   const crane = (cx, cz, c) => { // legs astride the quay, a boat-ward boom
     for (const [dx, dz] of [[-9, -6], [9, -6], [-9, 6], [9, 6]]) box(c, 0.9, 22, 0.9, cx + dx, 11, cz + dz);
@@ -2965,6 +3013,23 @@ function buildJungle(data) {
   buildBarriers(data, b);
   roadOnStilts(data, b, ground, rand, BOX, [0xa7a58f, 0x9a9882, 0xb0ae98], 0x8d8b76);
   const STONE = [0xb7aa8e, 0xada085, 0xc2b598], DARK = 0x77705e, GOLD = 0xe2b72e;
+
+  // ---- The ruins road (the fork): broken columns both sides, a gateway where it splits off and another where it comes back ----
+  const route = data.cut, RUIN = new THREE.CylinderGeometry(1, 1.1, 1, 8);
+  for (let i = 34, n = 0; i < route.n - 26; i += 18, n++) for (const sd of [1, -1]) {
+    const w = route.wallAt(i, sd, 1.9), h = 3 + ((n * 5 + (sd > 0 ? 2 : 0)) % 4) * 1.4;
+    if (!w.free) continue;
+    b.put(RUIN, STONE[n % 3], w.x, w.y + h / 2, w.z, { sx: 0.8, sy: h, sz: 0.8 });
+    b.put(BOX, DARK, w.x, w.y + 0.25, w.z, { sx: 2.2, sy: 0.5, sz: 2.2 });
+  }
+  const clear = (i) => route.wallAt(i, 1, 1.9).free && route.wallAt(i, -1, 1.9).free; // (both legs off the main road)
+  const firstClear = route.samples.findIndex((_, i) => clear(i)), lastClear = route.n - 1 - [...route.samples].reverse().findIndex((_, i) => clear(route.n - 1 - i));
+  for (const i of [firstClear + 6, lastClear - 6]) {
+    const p = route.wallAt(i, 1, 1.9), q = route.wallAt(i, -1, 1.9), mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, y = route.samples[i].y, ry = Math.atan2(route.tangents[i].x, route.tangents[i].z);
+    for (const e of [p, q]) box(STONE[1], 2, 8.5, 2, e.x, y + 4.2, e.z);
+    box(STONE[0], Math.hypot(p.x - q.x, p.z - q.z) + 3.4, 1.5, 2.4, mx, y + 9, mz, { ry });
+    box(GOLD, 3, 0.9, 2.5, mx, y + 9, mz, { ry });
+  }
 
   // ---- The pyramid: 7 tiers across the road, split below the tunnel's roof. Straight road, so `n` and `t` hold for all of it. ----
   const [t0, t1] = def.temple, tc = Math.round((t0 + t1) / 2), C = samples[tc], tt = tangents[tc], nn = normals[tc], ry = Math.atan2(tt.x, tt.z), halfRoad = Math.max(wL[tc], wR[tc]) + T.curb + T.wallThickness + 0.2, ROOF = 6.8;
@@ -4453,7 +4518,7 @@ function setKartBody(k, B, r) {
   B.flames.forEach(([x, y, z], i) => k.flameSet[i].position.set(x / L.scale, (y - k.frame.position.y) / L.scale, z / (L.scale * L.wheelbase)));
 }
 
-/** The bullet: a black slug round the kart with a chrome nose ring, eyes and red fins. */
+/** The bullet ('JET' on screen since build 79): a white jet round the kart, red nose cone, blue fins and stripe, a dark nozzle. */
 function buildBulletHull(y0) {
   const hull = new THREE.Group();
   const add = (geo, color, x, y, z) => {
@@ -4464,22 +4529,18 @@ function buildBulletHull(y0) {
   };
   const bodyGeo = new THREE.CylinderGeometry(1.05, 1.05, 2.6, 14);
   bodyGeo.rotateX(Math.PI / 2);
-  add(bodyGeo, 0x22232a, 0, y0 + 0.35, -0.3);
-  const noseGeo = new THREE.SphereGeometry(1.05, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  add(bodyGeo, 0xeef0f4, 0, y0 + 0.35, -0.3);
+  const noseGeo = new THREE.ConeGeometry(1.05, 1.5, 14);
   noseGeo.rotateX(Math.PI / 2);
-  noseGeo.scale(1, 1, 1.1);
-  add(noseGeo, 0x22232a, 0, y0 + 0.35, 1.0);
-  const ringGeo = new THREE.TorusGeometry(1.06, 0.08, 6, 16);
-  add(ringGeo, 0xcfd3dc, 0, y0 + 0.35, 0.95);
-  const eyeGeo = new THREE.SphereGeometry(0.2, 8, 6);
-  add(eyeGeo, 0xffffff, 0.4, y0 + 0.75, 1.55);
-  add(eyeGeo, 0xffffff, -0.4, y0 + 0.75, 1.55);
-  const pupilGeo = new THREE.SphereGeometry(0.1, 6, 4);
-  add(pupilGeo, 0x000000, 0.42, y0 + 0.78, 1.72);
-  add(pupilGeo, 0x000000, -0.42, y0 + 0.78, 1.72);
+  add(noseGeo, 0xe8322f, 0, y0 + 0.35, 1.75);
+  const ringGeo = new THREE.TorusGeometry(1.06, 0.1, 6, 16);
+  add(ringGeo, 0x2a6bff, 0, y0 + 0.35, 0.4);
+  const nozzleGeo = new THREE.CylinderGeometry(0.75, 0.9, 0.4, 14);
+  nozzleGeo.rotateX(Math.PI / 2);
+  add(nozzleGeo, 0x2a2b33, 0, y0 + 0.35, -1.75);
   const finGeo = new THREE.BoxGeometry(0.1, 0.7, 0.8);
   for (const [x, y, rz] of [[0, 1.2, 0], [0.95, 0.35, Math.PI / 2], [-0.95, 0.35, Math.PI / 2]]) {
-    add(finGeo, 0xe8322f, x, y0 + y, -1.4).rotation.z = rz;
+    add(finGeo, 0x2a6bff, x, y0 + y, -1.2).rotation.z = rz;
   }
   bakeMeshes(hull);
   return hull;
@@ -4650,16 +4711,19 @@ function buildItemVisuals() {
     grad.addColorStop(1, '#2fa8ff');
     g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
     g.strokeStyle = '#fff'; g.lineWidth = 14; g.strokeRect(7, 7, 114, 114);
-    g.font = 'bold 92px system-ui, sans-serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineWidth = 10; g.strokeStyle = '#3a1d5c'; g.strokeText('?', 64, 70);
-    g.fillStyle = '#fff'; g.fillText('?', 64, 70);
+    // a gift's ribbon, not a '?' (build 79: the '?' box read as Mario Kart's)
+    g.fillStyle = '#3a1d5c'; g.fillRect(50, 0, 28, 128); g.fillRect(0, 50, 128, 28);
+    g.fillStyle = '#fff'; g.fillRect(54, 0, 20, 128); g.fillRect(0, 54, 128, 20);
   });
   const boxes = [];
   for (const idx of boxRows) for (const lane of I.boxLanes) {
     const l = clampLane(idx, lane, 1.2); // rows on narrower bits squeeze in
     const pos = roadPoint(idx, l, 1.25);
     boxes.push({ pos, baseY: pos.y, idx, lane: l, hidden: 0 });
+  }
+  for (const i of track.cut?.boxes || []) for (const lane of [-3.6, 0, 3.6]) { // (a fork's own row)
+    const pos = cutPoint(track.cut, i, lane, 1.25);
+    boxes.push({ pos, baseY: pos.y, idx: -1, lane, hidden: 0 });
   }
   const boxMesh = new THREE.InstancedMesh(
     new THREE.BoxGeometry(1.5, 1.5, 1.5),
@@ -4732,34 +4796,31 @@ function buildItemVisuals() {
       .scale(1 + (2 * line) / size.x, 1 + (2 * line) / size.y, 1 + (2 * line) / size.z).translate(mid.x, mid.y, mid.z);
     return { geo, mat: mesh.material, outline };
   };
-  // Banana peel (build 36; the old arch of a banana looked stuck into the asphalt): a short upright stub with three
-  // peel flaps splayed out flat on the road, brown tips, so it clearly sits on top of the road
-  const banana = template('banana', 0x3a2c00, (add) => {
-    const stub = new THREE.CapsuleGeometry(0.11, 0.2, 6, 16);
-    add(stub, 0xffe38a, 0, 0.27, 0);                                              // the fruit, warm cream
-    add(new THREE.CylinderGeometry(0.03, 0.05, 0.1, 10), 0x5a3a12, 0, 0.5, 0);    // stem
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI * 2 + 0.3;
-      const flap = sweep([[0, 0.34, 0], [0.13, 0.3, 0], [0.26, 0.16, 0], [0.36, 0.05, 0], [0.42, 0.03, 0]],
-        (u) => 0.075 * (1 - 0.45 * u) + 0.01, 20, 12);
-      flap.scale(1, 0.55, 1.9); // flat and wide
-      add(flap, 0xffd23a, 0, 0, 0).rotation.y = a;
-      add(new THREE.SphereGeometry(0.045, 10, 8), 0x6b4a1a, Math.cos(a) * 0.42, 0.04, -Math.sin(a) * 0.42); // tip
-    }
+  // Our own looks (build 79, before sharing it: the peel, shells, mushroom and star read as Mario Kart's): the 'banana' is a
+  // puddle of lime goo, the shells are glowing pucks, the 'mushroom' a nitro can. Internal names are unchanged.
+  const banana = template('banana', 0x1a4a00, (add) => {
+    const blob = (r, x, z, col) => { const g = new THREE.SphereGeometry(r, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, 0.32, 1); add(g, col, x, 0, z); };
+    blob(0.4, 0, 0, 0x7fe03a);
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.4, r = 0.36 + (i % 2) * 0.08; blob(0.17 + (i % 3) * 0.04, Math.cos(a) * r, Math.sin(a) * r, 0x5cc22a); }
+    for (const [x, z, r] of [[0.12, -0.08, 0.07], [-0.15, 0.1, 0.05], [0.02, 0.18, 0.04]]) add(new THREE.SphereGeometry(r, 10, 8), 0xc8ff9a, x, 0.12, z); // bubbles
   });
   const shell = (kind, color, glow) => template(kind, glow, (add) => {
-    add(new THREE.SphereGeometry(0.42, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), color, 0, 0.12, 0);
-    add(new THREE.TorusGeometry(0.42, 0.07, 10, 32), 0xffffff, 0, 0.1, 0).rotation.x = Math.PI / 2; // rounded rim
+    add(new THREE.CylinderGeometry(0.42, 0.42, 0.18, 32), color, 0, 0.09, 0);
+    add(new THREE.TorusGeometry(0.42, 0.05, 10, 32), 0xffffff, 0, 0.09, 0).rotation.x = Math.PI / 2; // bright rim
+    add(new THREE.SphereGeometry(0.18, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0xffffff, 0, 0.18, 0);  // light in the middle
   });
-  const mushroom = template('mushroom', 0x2a0806, (add) => {
-    add(new THREE.CylinderGeometry(0.16, 0.2, 0.3, 16), 0xfff1d6, 0, 0.15, 0);
-    add(new THREE.SphereGeometry(0.34, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0xe8322f, 0, 0.28, 0);
-    for (const [x, z] of [[0.18, 0.12], [-0.16, 0.14], [0, -0.22]]) add(new THREE.SphereGeometry(0.08, 10, 6), 0xffffff, x, 0.5, z);
+  const mushroom = template('mushroom', 0x0a2a66, (add) => {
+    add(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 18), 0x2a7bff, 0, 0.25, 0);                     // can
+    add(new THREE.TorusGeometry(0.2, 0.035, 8, 24), 0xff9a2a, 0, 0.3, 0).rotation.x = Math.PI / 2;  // orange band
+    add(new THREE.CylinderGeometry(0.13, 0.2, 0.08, 18), 0xcfd3dc, 0, 0.54, 0);                    // shoulder
+    add(new THREE.CylinderGeometry(0.06, 0.06, 0.1, 10), 0xcfd3dc, 0, 0.63, 0);                    // valve
   });
-  const blue = template('blue', 0x0a2266, (add) => {
-    add(new THREE.SphereGeometry(0.5, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), 0x2a6bff, 0, 0.12, 0);
-    add(new THREE.TorusGeometry(0.5, 0.075, 10, 32), 0xffffff, 0, 0.1, 0).rotation.x = Math.PI / 2;
-    for (const x of [0.55, -0.55]) add(new THREE.BoxGeometry(0.7, 0.06, 0.35), 0xffffff, x * 1.4, 0.45, 0).rotation.z = x * 0.6;
+  const blue = template('blue', 0x0a2266, (add) => { // a bigger puck with an antenna: the leader hunter
+    add(new THREE.CylinderGeometry(0.5, 0.5, 0.2, 32), 0x2a6bff, 0, 0.1, 0);
+    add(new THREE.TorusGeometry(0.5, 0.055, 10, 32), 0xffffff, 0, 0.1, 0).rotation.x = Math.PI / 2;
+    add(new THREE.SphereGeometry(0.22, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0xffffff, 0, 0.2, 0);
+    add(new THREE.CylinderGeometry(0.025, 0.025, 0.45, 6), 0xcfd3dc, 0, 0.6, 0);
+    add(new THREE.SphereGeometry(0.07, 10, 8), 0xff3b1f, 0, 0.84, 0);
   });
   const bomb = template('bomb', 0x200808, (add) => {
     add(new THREE.SphereGeometry(0.4, 24, 16), 0x15151c, 0, 0.42, 0);                  // black body
@@ -4835,7 +4896,7 @@ function buildMinimap() {
       i === 0 ? map.path.moveTo(x, y) : map.path.lineTo(x, y);
     });
     map.path.closePath();
-    track.cut?.samples.forEach((s, i) => {
+    if (!track.cut?.hidden) track.cut?.samples.forEach((s, i) => {
       const [x, y] = map.project(s.x, s.z);
       i === 0 ? map.path.moveTo(x, y) : map.path.lineTo(x, y);
     });
@@ -5163,7 +5224,7 @@ function startRace() {
   dbgApplyStart();
   teleStart();
   camState.snap = true;
-  const shots = !dbg.on && !introSeen.has(track.id) && track.def.intro;
+  const shots = CFG.introShots && !dbg.on && !introSeen.has(track.id) && track.def.intro;
   if (shots) { // the first race on a track in this session: a look round it first (tap to skip)
     introSeen.add(track.id);
     state.intro = shots.length * INTRO_SHOT;
@@ -5668,70 +5729,57 @@ function updateWrongWay(dt) {
 }
 const wrongFwd = new CANNON.Vec3();
 
-// ---------- Player profile (per device): name + age, asked once on the hello screen; EDIT from the title ----------
+// ---------- Player profile (per device): the name, asked once on the hello screen; EDIT from the title ----------
 const PROFILE_KEY = 'kartrush.profile';
 function loadProfile() {
   try {
     const p = JSON.parse(localStorage.getItem(PROFILE_KEY));
-    if (typeof p?.name === 'string' && p.name && Number.isInteger(p.age)) return p;
+    if (typeof p?.name === 'string' && p.name) return { name: p.name }; // (older profiles also kept an age, for the gore setting)
   } catch { /* storage blocked or bad JSON */ }
   return null;
 }
 let profile = loadProfile(); // null until the hello screen is filled in (kept in memory if storage is blocked)
 function showHello() {
   $('hello-name').value = profile?.name ?? '';
-  $('hello-age').value = profile?.age ?? '';
   $('hello-error').textContent = '';
   showOverlay(hud.helloScreen);
-  setField(profile ? 'hello-age' : 'hello-name');
+  setField('hello-name');
 }
 function submitHello() {
-  const name = $('hello-name').value.trim().replace(/\s+/g, ' '), age = parseInt($('hello-age').value, 10);
-  const error = !name ? 'Type your name' : !(age >= 3 && age <= 120) ? 'Type your age (a number)' : '';
-  $('hello-error').textContent = error;
-  if (error) { setField(name ? 'hello-age' : 'hello-name'); return; }
+  const name = $('hello-name').value.trim().replace(/\s+/g, ' ');
+  $('hello-error').textContent = name ? '' : 'Type your name';
+  if (!name) return;
   sound.click();
-  profile = { name, age };
+  profile = { name };
   try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch { /* storage blocked */ }
   showMenu();
 }
 
 /* In-game keyboard (build 38): with portrait lock the game is drawn sideways but iOS opens its keyboard upright,
- * so the hello fields are readonly and typed into from #kbd (letters for the name, digits for the age). A tap on
- * a field picks it; a physical keyboard works too while the screen is up. */
+ * so the name field is readonly and typed into from #kbd. A physical keyboard works too while the screen is up. */
 const kbdField = () => $('kbd').dataset.field || 'hello-name'; // (state on the element: buildKeyboard runs before this line)
 function setField(id) {
   $('kbd').dataset.field = id;
-  for (const f of ['hello-name', 'hello-age']) $(f).classList.toggle('active', f === id);
-  $('kbd').classList.toggle('digits', id === 'hello-age');
-  const mode = id === 'hello-age' ? 'digits' : 'letters';
-  for (const row of $('kbd').children) row.hidden = row.dataset.mode !== mode;
+  $(id).classList.add('active');
 }
 function typeKey(k) {
   const el = $(kbdField());
   if (k === 'back') el.value = el.value.slice(0, -1);
-  else if (k === 'next') return setField(kbdField() === 'hello-name' ? 'hello-age' : 'hello-name');
   else if (el.value.length < el.maxLength) {
-    if (kbdField() === 'hello-age') { if (/\d/.test(k)) el.value += k; }
-    else if (k === ' ') { if (el.value && !el.value.endsWith(' ')) el.value += ' '; }
+    if (k === ' ') { if (el.value && !el.value.endsWith(' ')) el.value += ' '; }
     else el.value += !el.value || el.value.endsWith(' ') ? k.toUpperCase() : k.toLowerCase(); // Name Case
   }
   $('hello-error').textContent = '';
 }
 function buildKeyboard() {
   const kbd = $('kbd');
-  const key = (label, k, cls = '') => `<button type="button" class="kbd-key ${cls}" data-k="${k}" aria-label="${k === 'back' ? 'Delete' : k === ' ' ? 'Space' : k === 'next' ? 'Next field' : label}">${label}</button>`;
+  const key = (label, k, cls = '') => `<button type="button" class="kbd-key ${cls}" data-k="${k}" aria-label="${k === 'back' ? 'Delete' : k === ' ' ? 'Space' : label}">${label}</button>`;
   const letters = (str) => [...str].map((c) => key(c, c)).join('');
   kbd.innerHTML = [
     ['letters', letters('QWERTYUIOP')],
     ['letters', letters('ASDFGHJKLÑ')],
     ['letters', letters('ZXCVBNM') + key(icon('back'), 'back', 'mid')],
-    ['letters', key('123', 'next', 'mid') + key('space', ' ', 'wide')],
-    // digits: a 3x3 pad + ABC 0 delete, 4 rows like the letters so the fields above never move
-    ['digits', letters('123')],
-    ['digits', letters('456')],
-    ['digits', letters('789')],
-    ['digits', key('ABC', 'next') + key('0', '0') + key(icon('back'), 'back')],
+    ['letters', key('space', ' ', 'wide')],
   ].map(([mode, html]) => `<div class="kbd-row" data-mode="${mode}">${html}</div>`).join('');
   // keys react on pointerdown (typing has to feel instant); LET'S RACE is a normal tap
   for (const b of kbd.querySelectorAll('.kbd-key')) {
@@ -5739,13 +5787,11 @@ function buildKeyboard() {
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => b.classList.remove('down'));
   }
   onTap($('btn-hello'), submitHello);
-  for (const f of ['hello-name', 'hello-age']) onTap($(f), () => setField(f));
   document.addEventListener('keydown', (e) => {
     if (hud.helloScreen.hidden) return;
-    if (e.key === 'Enter') { e.preventDefault(); kbdField() === 'hello-name' ? typeKey('next') : submitHello(); }
+    if (e.key === 'Enter') { e.preventDefault(); submitHello(); }
     else if (e.key === 'Backspace') { e.preventDefault(); typeKey('back'); }
-    else if (e.key === 'Tab') { e.preventDefault(); typeKey('next'); }
-    else if (e.key.length === 1 && /[\p{L}\d ]/u.test(e.key)) typeKey(e.key);
+    else if (e.key.length === 1 && /[\p{L} ]/u.test(e.key)) typeKey(e.key);
   });
   setField('hello-name');
 }
@@ -6151,20 +6197,9 @@ function setFlip(on, save = true) {
   for (const b of $('flip-pick').children) b.classList.toggle('on', (b.dataset.flip === '1') === on);
   releaseStick();
 }
-// Gore (Settings -> GORE): the row only shows for profiles aged 13+ (the age asked on the hello screen); off by default.
-// Gore effects must check goreOn() before drawing anything.
-const GORE_KEY = 'kartrush.gore';
-const goreAllowed = () => (profile?.age ?? 0) >= 13;
-let goreSaved = false;
-try { goreSaved = localStorage.getItem(GORE_KEY) === '1'; } catch { /* storage blocked */ }
-const goreOn = () => goreSaved && goreAllowed();
-function setGore(on, save = true) {
-  goreSaved = on;
-  if (save) try { localStorage.setItem(GORE_KEY, on ? '1' : '0'); } catch { /* storage blocked */ }
-  for (const b of $('gore-pick').children) b.classList.toggle('on', (b.dataset.gore === '1') === on);
-}
-for (const b of $('gore-pick').children) onTap(b, () => { sound.click(); setGore(b.dataset.gore === '1'); });
-setGore(goreSaved, false);
+// Gore: removed from the game (user 2026-11-11: 'it was not fully developed'); no setting, no age asked. The effects are still
+// in the code behind goreOn(); only test.sh film turns them on (kartrush.gorefilm, debug builds only).
+const goreOn = () => DEBUG && (() => { try { return localStorage.getItem('kartrush.gorefilm') === '1'; } catch { return false; } })();
 // Volume levels: 'music' and 'sfx' (effects + engines + drift squeal), 0..1 in four steps
 function savedVolume(bus) {
   try { const v = parseFloat(localStorage.getItem(volKey(bus))); return Number.isFinite(v) ? v : 1; } catch { return 1; }
@@ -6230,7 +6265,6 @@ window.addEventListener('pagehide', teleHidden);
 
 function showSettings() {
   settingsFrom = state.paused ? hud.pauseScreen : hud.menuScreen;
-  $('gore-row').hidden = !goreAllowed();
   showOverlay(hud.settingsScreen);
 }
 function releaseStick() {
@@ -6387,6 +6421,13 @@ function updateAI(k, dt, canDrive) {
   const idx = k.trackIdx;
   const n = normals[idx];
   const fwd = b.quaternion.vmult(LOCAL_FWD, aiFwd);
+  // A real fork: picked once a lap, a bit before it (with no item, the side with the boxes is likelier). A kart that drifts onto any cut just follows it out.
+  const fork = track.cut;
+  if (fork?.fork) {
+    const before = (fork.from - idx + N) % N;
+    if (before > 0 && before < 70 && !ai.forkSeen) { ai.forkSeen = true; ai.fork = Math.random() < (k.item ? 0.4 : 0.6); }
+    if (ai.forkSeen && before >= 70 && !(idx >= fork.from && idx <= fork.to + 6)) { ai.forkSeen = false; ai.fork = false; }
+  }
   const myLane = (b.position.x - samples[idx].x) * n.x + (b.position.z - samples[idx].z) * n.z;
 
   // --- Lateral plan. Each AI follows its own share of the racing line (`base`), wandering a little
@@ -6442,6 +6483,13 @@ function updateAI(k, dt, canDrive) {
     if (dAhead > 0 && dAhead < 18 && Math.abs(myLane + side - heading) < 2.2) {
       goal = clampLane(idx, myLane + side + (myLane + side > 0 ? -2.8 : 2.8));
     }
+  }
+  // ...and round obstacles, earlier: they're bigger, and they don't move out of the way
+  for (const o of obstacles) {
+    if (o.onCut || o.hidden > 0) continue;
+    const dx = o.pos.x - b.position.x, dz = o.pos.z - b.position.z;
+    const dAhead = dx * fwd.x + dz * fwd.z, side = dx * n.x + dz * n.z, heading = goal ?? base(idx) + ai.lane;
+    if (dAhead > 0 && dAhead < 34 && Math.abs(myLane + side - heading) < o.r + 1.8) goal = clampLane(idx, myLane + side + (myLane + side > 0 ? -1 : 1) * (o.r + 2.6));
   }
   let blocked = false, push = 0;
   for (const o of karts) {
@@ -6505,8 +6553,24 @@ function updateAI(k, dt, canDrive) {
   const speedRatio = clamp(k.speed / K.maxSpeed, 0, 1);
   const j = (idx + Math.round(lerp(A.lookAhead[0], A.lookAhead[1], speedRatio) / spacing)) % N;
   const lat = clampLane(j, base(j) + ai.lane);
-  const tx = samples[j].x + normals[j].x * lat;
-  const tz = samples[j].z + normals[j].z * lat;
+  let tx = samples[j].x + normals[j].x * lat;
+  let tz = samples[j].z + normals[j].z * lat;
+  // On a fork: pursuit along its own samples, the same way, from just before the mouth
+  let onFork = -1;
+  if (k.cut || (ai.fork && ((fork.from - idx + N) % N < 16 || (idx >= fork.from && idx <= fork.to)))) {
+    let best = 0, bd = Infinity;
+    for (let i = 0; i < fork.n; i += 2) { const q = fork.samples[i], dd = (q.x - b.position.x) ** 2 + (q.z - b.position.z) ** 2; if (dd < bd) { bd = dd; best = i; } }
+    onFork = best;
+    // (the route can run along the road a long way before it leaves: only well off it, after a reset, is it given up)
+    if (best > fork.n - 10 || (!k.cut && idx > fork.from && bd > (fork.w[best] + 4) ** 2)) { ai.fork = false; onFork = -1; }
+    else {
+      const i = Math.min(fork.n - 1, best + Math.round(lerp(A.lookAhead[0], A.lookAhead[1], speedRatio) / spacing)), room = fork.w[i] - 2;
+      let off = clamp(ai.bias + ai.lane * 0.6, -room, room);
+      for (const o of obstacles) if (o.onCut && o.hidden <= 0 && o.i >= best && o.i - best < 36 && Math.abs(o.lat - off) < o.r + 1.8) off = clamp(o.lat + (o.lat > 0 ? -1 : 1) * (o.r + 2.4), -room, room);
+      tx = fork.samples[i].x + fork.normals[i].x * off;
+      tz = fork.samples[i].z + fork.normals[i].z * off;
+    }
+  }
   const d = wrapAngle(Math.atan2(tx - b.position.x, tz - b.position.z) - Math.atan2(fwd.x, fwd.z));
   let steer = clamp(-d * A.steerGain, -1, 1);
   // the drifter: in a real corner at speed, commits to a slide (holds the wheel past the drift threshold) and
@@ -6532,6 +6596,10 @@ function updateAI(k, dt, canDrive) {
     const g = ai.grip * lerp(1, K.iceGrip, track.ice[c]);
     const vCorner = Math.sqrt((g - CFG.gravity * Math.abs(track.bank[c])) / Math.max(curv, 1e-4)); // banks help
     corner = Math.min(corner, Math.sqrt(vCorner * vCorner + 2 * brakeDecel * s * spacing));
+  }
+  if (onFork >= 0) { // (what's ahead is the fork's corners, not the road beside it)
+    if (k.cut) corner = Infinity;
+    for (let s = 2; s * spacing < 45 && onFork + s < fork.n; s += 2) corner = Math.min(corner, Math.sqrt(Math.sqrt(ai.grip / Math.max(1 / fork.radius[onFork + s], 1e-4)) ** 2 + 2 * brakeDecel * s * spacing));
   }
   const target = Math.min(pace, corner);
   k.topMult = target / K.maxSpeed;
@@ -6578,7 +6646,7 @@ function updateAI(k, dt, canDrive) {
     ai.watchT = 0;
     ai.watchProgress = k.progress;
   }
-  const t = tangents[idx];
+  const t = k.cut ? track.cut.tangents[k.cutI] : tangents[idx];
   ai.wrongT = fwd.x * t.x + fwd.z * t.z < -0.3 ? ai.wrongT + dt : 0;
   if (ai.wrongT > 3) ai.resetNow = 'wrong-way';
 
@@ -6593,12 +6661,61 @@ function updateAI(k, dt, canDrive) {
  * ========================================================================== */
 const ITEM_TYPES = ['mushroom', 'banana', 'green', 'red', 'shield', 'star', 'triple', 'blue', 'bullet', 'bomb'];
 const drops = [];   // bananas on the track: { mesh, pos, owner, age }
+let obstacles = [];  // `obstacles` of the track: { kind, pos, lat, r, mesh, hidden, onCut, i, cross }. Not physics bodies: like bananas, they hit by distance.
+const OBSTACLE_R = { crate: 1.5, stone: 1.6, cart: 1.5 };
+let obstacleGeo = null;
+function buildObstacles() {
+  obstacles = [];
+  if (!track.def.obstacles) return;
+  if (!obstacleGeo) {
+    const BOX = new THREE.BoxGeometry(1, 1, 1), geo = (fill) => { const b = propBatch(); fill(b); return b.geometry(); };
+    obstacleGeo = {
+      crate: geo((b) => {
+        b.put(BOX, 0xb9894f, 0, 1.15, 0, { sx: 2.3, sy: 2.3, sz: 2.3 });
+        for (const y of [0.1, 2.2]) for (const [x, z, sx, sz] of [[0, 1.15, 2.42, 0.25], [0, -1.15, 2.42, 0.25], [1.15, 0, 0.25, 2.42], [-1.15, 0, 0.25, 2.42]]) b.put(BOX, 0x7d5a30, x, y, z, { sx, sy: 0.25, sz });
+        for (const [x, z] of [[1.17, 1.17], [-1.17, 1.17], [1.17, -1.17], [-1.17, -1.17]]) b.put(BOX, 0x7d5a30, x, 1.15, z, { sx: 0.25, sy: 2.3, sz: 0.25 });
+        b.put(BOX, 0xe2b72e, 0, 2.31, 0, { sx: 1, sy: 0.04, sz: 1 });
+      }),
+      stone: geo((b) => {
+        b.put(new THREE.CylinderGeometry(1.25, 1.35, 3.2, 8).rotateZ(Math.PI / 2), 0xb7aa8e, 0, 1.2, 0, { ry: 0.6 });
+        b.put(new THREE.CylinderGeometry(1.4, 1.4, 0.35, 8).rotateZ(Math.PI / 2), 0x9a8e74, 0.95, 1.2, 0.65, { ry: 0.6 });
+        b.put(new THREE.IcosahedronGeometry(0.75, 0), 0x8a9a55, -0.5, 2.2, -0.2, { sy: 0.45 });
+      }),
+      cart: geo((b) => {
+        b.put(BOX, 0x7d4a2a, 0, 1.25, 0, { sx: 2.3, sy: 1.2, sz: 3 });
+        b.put(BOX, 0x5a3a22, 0, 1.9, 0, { sx: 2.5, sy: 0.16, sz: 3.2 });
+        b.put(new THREE.IcosahedronGeometry(1, 0), 0x6a6a70, 0, 2.15, 0, { sx: 1, sy: 0.6, sz: 1.3 });
+        for (const x of [-1.15, 1.15]) for (const z of [-0.95, 0.95]) b.put(new THREE.CylinderGeometry(0.42, 0.42, 0.2, 10).rotateZ(Math.PI / 2), 0x2a2622, x, 0.42, z);
+      }),
+    };
+  }
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  for (const [i, lane, kind, onCut] of track.def.obstacles) {
+    const c = track.cut, pos = onCut ? cutPoint(c, i, lane) : roadPoint(i, lane), t = onCut ? c.tangents[i] : track.tangents[i];
+    const mesh = new THREE.Mesh(obstacleGeo[kind], mat);
+    mesh.position.copy(pos);
+    mesh.rotation.y = kind === 'cart' ? Math.atan2(t.x, t.z) + Math.PI / 2 : Math.atan2(t.x, t.z);
+    mesh.castShadow = true;
+    trackRoot.add(mesh);
+    const o = { kind, pos: pos.clone(), lat: lane, r: OBSTACLE_R[kind], mesh, hidden: 0, onCut: !!onCut, i, cross: kind === 'cart' ? Math.min(track.wL[i], track.wR[i]) - 0.5 : 0 };
+    obstacles.push(o);
+    if (o.cross) { // its rails across the road
+      const b = propBatch(), BOX = new THREE.BoxGeometry(1, 1, 1), n = track.normals[i], R = 0.8, ry = Math.atan2(t.x, t.z) + Math.PI / 2, s = track.samples[i], w = o.cross * 2 + 6;
+      for (const a of [-R, R]) b.put(BOX, 0x4a4640, s.x + t.x * a, s.y + 0.07, s.z + t.z * a, { ry, sx: 0.14, sy: 0.1, sz: w });
+      for (let u = -w / 2; u < w / 2; u += 1.5) b.put(BOX, 0x5c3f28, s.x + n.x * u, s.y + 0.04, s.z + n.z * u, { ry, sx: 2.4, sy: 0.05, sz: 0.3 });
+      const rails = new THREE.Mesh(b.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      rails.receiveShadow = true;
+      trackRoot.add(rails);
+    }
+  }
+}
 const shells = [];  // { kind, mesh, pos, vel, idx, owner, target, age, life, bounces } (+ along, homing: blue)
 
 function clearItems() {
   for (const o of [...drops, ...shells]) scene.remove(o.mesh);
   drops.length = shells.length = 0;
   for (const b of itemVis.boxes) b.hidden = 0;
+  for (const o of obstacles) { o.hidden = 0; o.mesh.visible = true; }
   for (const k of karts) {
     for (const m of k.orbit || []) scene.remove(m);
     k.orbit = [];
@@ -6659,15 +6776,16 @@ function useItem(k, flip = false) { // flip = the opposite throw: green shell ba
     if (k.isPlayer) sound.shieldUp();
   } else if (item === 'star') {
     k.star = I.starTime;
-    if (k.isPlayer) { showMessage('STAR POWER!'); sound.star(I.starTime); }
+    if (k.isPlayer) { showMessage('SUPER!'); sound.star(I.starTime); }
   } else if (item === 'bullet') {
     k.bullet = I.bulletTime;
-    k.bulletLane = lateral(k.trackIdx, b.position);
+    const c = k.cut ? track.cut : null; // on a cut, its own lane (the main road's is tens of metres off there)
+    k.bulletLane = c ? (b.position.x - c.samples[k.cutI].x) * c.normals[k.cutI].x + (b.position.z - c.samples[k.cutI].z) * c.normals[k.cutI].z : lateral(k.trackIdx, b.position);
     k.boost = 0;
     // Karts in the way get hit by distance (updateItems); letting the solver shove them at 140 km/h
     // would fling them about. Back on once the bullet is over and nobody is inside it.
     b.collisionResponse = false;
-    if (k.isPlayer) { showMessage('BULLET!'); sound.bullet(); }
+    if (k.isPlayer) { showMessage('JET!'); sound.bullet(); }
   } else if (item === 'blue') {
     const pos = roadPoint(k.trackIdx, 0, 1.0);
     shells.push({
@@ -6678,7 +6796,7 @@ function useItem(k, flip = false) { // flip = the opposite throw: green shell ba
     const blue = shells[shells.length - 1];
     if (blue.target && blue.target.progress < k.progress) blue.dir = -1;
     if (blue.target?.isPlayer && k !== blue.target && DIFF[effectiveDiff()].blueShield && !blue.target.shield) blue.target.shield = I.shieldTime; // easy: the leader gets a bubble for it
-    showMessage(k.isPlayer ? 'BLUE SHELL!' : `BLUE SHELL FROM ${k.name.toUpperCase()}!`);
+    showMessage(k.isPlayer ? 'BLUE PUCK!' : `BLUE PUCK FROM ${k.name.toUpperCase()}!`);
     sound.blueLaunch();
   } else if (item === 'banana' || item === 'bomb') {
     const FLY = 0.6, spd = Math.hypot(b.velocity.x, b.velocity.z);
@@ -6686,8 +6804,9 @@ function useItem(k, flip = false) { // flip = the opposite throw: green shell ba
     const pos = new THREE.Vector3(b.position.x + fx * dd, 0, b.position.z + fz * dd); // clear of the banana
     if (flip) { // lands on the road at the sample ahead (the kart's own sample has the wrong height on slopes and banks: it sank under the asphalt), keeping the kart's lane
       const li = (k.trackIdx + Math.max(1, Math.round(dd / track.spacing))) % track.N;
-      roadPoint(li, clampLane(li, lateral(k.trackIdx, b.position), 0.5), 0.14, pos);
-    } else pos.y = surfaceY(k.trackIdx, clampLane(k.trackIdx, lateral(k.trackIdx, pos), 0)) + 0.14; // on the road, even mid-air; lifted so it doesn't look sunk into the asphalt
+      if (k.cut) pos.y = track.cut.samples[Math.min(track.cut.n - 1, k.cutI + Math.round(dd / track.spacing))].y + 0.14; // (straight ahead along the fork, not on the road beside it)
+      else roadPoint(li, clampLane(li, lateral(k.trackIdx, b.position), 0.5), 0.14, pos);
+    } else pos.y = roadYUnder(k, pos) + 0.14; // on the road, even mid-air; lifted so it doesn't look sunk into the asphalt
     const drop = { mesh: spawnModel(item, pos), pos, owner: k, age: 0, kind: item };
     if (flip) { // throw motion: the mesh arcs from the kart's hands to the landing spot, spinning, and only counts once it lands
       drop.fly = { t: 0, dur: FLY, from: new THREE.Vector3(b.position.x + fx * 1.2, b.position.y + 1.6, b.position.z + fz * 1.2) };
@@ -6701,7 +6820,7 @@ function useItem(k, flip = false) { // flip = the opposite throw: green shell ba
     const speed = red ? I.redSpeed : I.shellSpeed;
     const back = flip && item === 'green'; if (back) { fx = -fx; fz = -fz; }
     const pos = new THREE.Vector3(b.position.x + fx * 2.4, 0, b.position.z + fz * 2.4); // fx/fz already flipped for a backward throw
-    pos.y = surfaceY(k.trackIdx, clampLane(k.trackIdx, lateral(k.trackIdx, pos), 0)) + 0.03;
+    pos.y = roadYUnder(k, pos) + 0.03;
     // the player's green shell (build 64.45): aimed at the closest rival ahead (within 28 m, 70 deg of the nose),
     // else along the road's centre line 22 m ahead, so it doesn't just follow wherever the kart happens to point
     let dx = fx, dz = fz;
@@ -6712,13 +6831,13 @@ function useItem(k, flip = false) { // flip = the opposite throw: green shell ba
         const ox = o.body.position.x - pos.x, oz = o.body.position.z - pos.z, d2 = ox * ox + oz * oz;
         if (d2 < best && d2 > 1 && (ox * fx + oz * fz) / Math.sqrt(d2) > 0.34) { best = d2; aim = o.body.position; }
       }
-      if (!aim) aim = track.samples[(k.trackIdx + Math.round(22 / track.spacing)) % track.N];
+      if (!aim) aim = k.cut ? track.cut.samples[Math.min(track.cut.n - 1, k.cutI + Math.round(22 / track.spacing))] : track.samples[(k.trackIdx + Math.round(22 / track.spacing)) % track.N];
       const ax = aim.x - pos.x, az = aim.z - pos.z, al = Math.hypot(ax, az) || 1;
       dx = ax / al; dz = az / al;
     }
     // build 70.4 (user: shells bounce back and hit their thrower): a shell whose first 14 m would end beyond a wall (kart
     // against an edge and facing it, or the line cutting across the inside of a bend) flies along the road instead
-    if (item === 'green') {
+    if (item === 'green' && !k.cut) {
       const ex = pos.x + dx * 14, ez = pos.z + dz * 14, ei = nearestTrackIndex({ x: ex, y: pos.y, z: ez }, k.trackIdx);
       const el = (ex - track.samples[ei].x) * track.normals[ei].x + (ez - track.samples[ei].z) * track.normals[ei].z;
       if (Math.abs(el) > railLat(ei, el) - 1.2) {
@@ -6751,7 +6870,7 @@ function blueTarget(owner) {
 
 /** Hit sparks per item: yellow peel bits (banana), orange fireball + smoke (shells), blue (blue shell), gold stars (star / bullet). */
 const HIT_FX = {
-  banana: { n: 22, cols: [[1, 1, 1], [1, 0.86, 0.25]], up: 3, sp: 3.5 },
+  banana: { n: 22, cols: [[0.78, 1, 0.6], [0.5, 0.88, 0.23]], up: 3, sp: 3.5 }, // goo splashes
   green: { n: 30, cols: [[1, 0.55, 0.15], [1, 0.9, 0.3], [0.35, 0.35, 0.35]], up: 4.5, sp: 5 },
   red: { n: 30, cols: [[1, 0.35, 0.15], [1, 0.8, 0.25], [0.35, 0.35, 0.35]], up: 4.5, sp: 5 },
   blue: { n: 40, cols: [[0.35, 0.6, 1], [1, 1, 1], [0.3, 0.3, 0.4]], up: 6, sp: 6 },
@@ -8012,6 +8131,28 @@ function updateItems(dt, racing) {
     }
   }
 
+  // --- Obstacles: a crate breaks and costs some speed, stones and carts spin you out. A star or bullet goes straight through, breaking crates.
+  for (const o of obstacles) {
+    if (o.hidden > 0) { o.hidden -= dt; if (o.hidden <= 0) o.mesh.visible = true; continue; }
+    if (o.cross) {
+      o.lat = o.cross * Math.sin(state.raceTime * 0.85);
+      roadPoint(o.i, o.lat, 0, o.pos);
+      o.mesh.position.copy(o.pos);
+    }
+    if (!racing) continue;
+    for (const k of karts) {
+      if (k.finished || k.ghosted || flat2(k.body.position, o.pos) > (o.r + 0.9) ** 2) continue;
+      const armored = k.star > 0 || k.bullet > 0;
+      if (o.kind === 'crate') {
+        o.hidden = 9; o.mesh.visible = false;
+        if (near(k, 60)) { boxBurst(o.pos, false); sound.crate(k.isPlayer ? 1 : 0.4); }
+        if (!armored && k.shield <= 0) { k.body.velocity.x *= 0.62; k.body.velocity.z *= 0.62; k.boost = 0; if (k.isPlayer && navigator.vibrate) navigator.vibrate(60); }
+        teleEvent('obstacle', k, { what: o.kind, kmh: Math.round(k.speed * 3.6) });
+        break;
+      } else if (!armored && spinOut(k, null, o.kind)) teleEvent('obstacle', k, { what: o.kind, kmh: Math.round(k.speed * 3.6) });
+    }
+  }
+
   // --- Bananas (a star or bullet runs them over without a wobble, a shield takes the hit)
   for (let i = drops.length - 1; i >= 0; i--) {
     const d = drops[i];
@@ -8050,8 +8191,9 @@ function updateItems(dt, racing) {
       if (tgt && flat2(tgt.body.position, s.pos) < I.redHomeDist ** 2) {
         aim = tgt.body.position;
       } else {
-        const j = (s.idx + 9) % N;
-        aim = samples[j];
+        const j = (s.idx + 9) % N, c = track.cut;
+        // on a shortcut or fork, follow that; one chasing a kart that took it turns in at the mouth
+        aim = s.cutI >= 0 ? (s.cutI > c.n - 12 ? samples[(c.to + 12) % N] : c.samples[s.cutI + 9]) : tgt?.cut && (c.from - s.idx + N) % N < 20 ? c.samples[12] : samples[j];
       }
       const want = Math.atan2(aim.x - s.pos.x, aim.z - s.pos.z);
       const cur = Math.atan2(s.vel.x, s.vel.z);
@@ -8059,11 +8201,16 @@ function updateItems(dt, racing) {
       s.vel.set(Math.sin(yaw) * I.redSpeed, 0, Math.cos(yaw) * I.redSpeed);
     }
     s.pos.addScaledVector(s.vel, dt);
-    s.idx = nearestTrackIndex(s.pos, s.idx);
-    const c = samples[s.idx], n = normals[s.idx];
+    // On a shortcut or fork its own walls count (it used to be snapped back to the main road's rail, wherever that was)
+    s.cutI = cutSampleAt(s.pos, s.idx);
+    const cc = s.cutI >= 0 ? track.cut : null;
+    if (!cc) s.idx = nearestTrackIndex(s.pos, s.idx);
+    else s.idx = Math.round(lerp(cc.from, cc.to, s.cutI / (cc.n - 1)));
+    const c = cc ? cc.samples[s.cutI] : samples[s.idx], n = cc ? cc.normals[s.cutI] : normals[s.idx];
     const lat = (s.pos.x - c.x) * n.x + (s.pos.z - c.z) * n.z;
-    const wallLat = railLat(s.idx, lat) - 0.35;
-    if (Math.abs(lat) > wallLat) {
+    const wallLat = cc ? cc.w[s.cutI] + CFG.track.curb - 0.35 : railLat(s.idx, lat) - 0.35;
+    const mouth = !cc && track.railOpen?.[lat > 0 ? 1 : -1][s.idx]; // (no rail there: on into the cut)
+    if (Math.abs(lat) > wallLat && !mouth) {
       const side = Math.sign(lat);
       s.pos.addScaledVector(n, (side * wallLat - lat) * 1.01);
       const vn = s.vel.x * n.x + s.vel.z * n.z;
@@ -8073,7 +8220,7 @@ function updateItems(dt, racing) {
         if (s.kind === 'green') s.bounces++;
       }
     }
-    s.pos.y = surfaceY(s.idx, clampLane(s.idx, lateral(s.idx, s.pos), 0)) + 0.03; // shells ride on the road
+    s.pos.y = (cc ? c.y : surfaceY(s.idx, clampLane(s.idx, lateral(s.idx, s.pos), 0))) + 0.03; // shells ride on the road
     s.mesh.position.copy(s.pos);
     s.mesh.rotation.y += dt * 12;
 
@@ -8482,13 +8629,16 @@ function applyStabilityAssist(k) {
     body.velocity.x = t.x * along + n.x * off; body.velocity.z = t.z * along + n.z * off;
     body.angularVelocity.y = k.preYaw;
   }
-  if (touching) {
+  if (touching || snag) {
     // Don't climb the rail (canyon banks / whoops: a tilted kart rode up the upright wall): cap the upward speed
-    // at what the road's own slope gives, plus a little, and calm roll/pitch spin
+    // at what the road's own slope gives, plus a little, and calm roll/pitch spin. A seam too: the speed given back above threw a kart 11 m up (78.12, the end of Harbour's Alley).
     const i0 = k.trackIdx, i1 = (i0 + 3) % track.N, i2 = (i0 - 3 + track.N) % track.N;
     const slopeVy = Math.max(0, (track.samples[i1].y - track.samples[i2].y) / (6 * track.spacing)) * Math.hypot(body.velocity.x, body.velocity.z);
     const maxVy = slopeVy + K.railClimb;
     if (body.velocity.y > maxVy) body.velocity.y = maxVy;
+  }
+  if (touching) {
+    const i0 = k.trackIdx;
     k.railSeenT = 0.15; k.railOutX = wallNx; k.railOutZ = wallNz; // (see driveKart)
     body.angularVelocity.x *= 0.85; body.angularVelocity.z *= 0.85;
     // Dead against the rail with the gas held (player only: the AIs have their own watchdog): nudge it back along
@@ -8553,10 +8703,12 @@ function bulletGuide(k) {
   k.wallTouch = false; // no rails slowing it down (collisions are off anyway)
   k.wallHit = 0;
   k.bulletLane += clamp(-k.bulletLane, -3 * dt, 3 * dt);
-  const j = (k.trackIdx + Math.round(14 / spacing)) % N;
-  const lat = clampLane(j, k.bulletLane, 2);
-  const ax = samples[j].x + normals[j].x * lat - body.position.x;
-  const az = samples[j].z + normals[j].z * lat - body.position.z;
+  const ahead = Math.round(14 / spacing), cc = k.cut ? track.cut : null, cj = cc ? k.cutI + ahead : 0;
+  // near the cut's end, aim past it on the main road: aiming at its last sample stopped the bullet dead there, and it fell off the edge (78.14, Temple Run)
+  const c = cc && cj < cc.n ? cc : null, j = cc && !c ? (cc.to + cj - cc.n + 1) % N : (k.trackIdx + ahead) % N;
+  const lat = c ? clamp(k.bulletLane, -c.w[cj] + 2, c.w[cj] - 2) : clampLane(j, k.bulletLane, 2);
+  const ax = (c ? c.samples[cj].x + c.normals[cj].x * lat : samples[j].x + normals[j].x * lat) - body.position.x; // (it stays on the road it's on)
+  const az = (c ? c.samples[cj].z + c.normals[cj].z * lat : samples[j].z + normals[j].z * lat) - body.position.z;
   const h = Math.hypot(ax, az) || 1;
   body.velocity.x += ((ax / h) * I.bulletSpeed - body.velocity.x) * 0.08;
   body.velocity.z += ((az / h) * I.bulletSpeed - body.velocity.z) * 0.08;
@@ -9003,7 +9155,7 @@ function updateEffects(dt) {
     animateRider(k, dt);
     const em = k.bodyMesh.material.emissive;
     if (k.star > 0 && (k.star > 1 || Math.floor(k.star * 10) % 2 === 0)) {
-      em.setHSL((itemClock * 2.5) % 1, 1, 0.4);
+      em.setHSL(0.12 + 0.04 * Math.sin(itemClock * 9), 1, 0.3 + 0.15 * Math.abs(Math.sin(itemClock * 23))); // an electric gold flicker (a rainbow read as Mario Kart's star)
       if (Math.random() < dt * 30) {
         const p = k.group.position;
         emitP.set(p.x + (Math.random() - 0.5) * 2, p.y + Math.random() * 1.2, p.z + (Math.random() - 0.5) * 2);

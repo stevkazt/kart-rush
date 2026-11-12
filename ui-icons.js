@@ -37,21 +37,18 @@ const P = {
     <path d="M14 6.5 L17.5 10" stroke="#1b1f3a" stroke-width="1.3"/>
     <path d="M4 20 L5 15.5 L8.5 19 Z" fill="#ffd9a0"/>`,
 
-  // ---- Items (in-race item button; the shells and the bullet are drawn in CSS) ----
-  mushroom: `<path d="M2.5 13 C2.5 6.5 7 3 12 3 C17 3 21.5 6.5 21.5 13 Z" fill="#e8322f" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>
-    <circle cx="12" cy="7" r="2.3" fill="#fff"/><circle cx="6.3" cy="10.3" r="1.7" fill="#fff"/><circle cx="17.7" cy="10.3" r="1.7" fill="#fff"/>
-    <path d="M7.5 13 H16.5 V18 A3 3 0 0 1 13.5 21 H10.5 A3 3 0 0 1 7.5 18 Z" fill="#fff1d6" stroke="#fff" stroke-width="1"/>
-    <circle cx="10.3" cy="16.2" r="0.9" fill="#2a2b33"/><circle cx="13.7" cy="16.2" r="0.9" fill="#2a2b33"/>`,
-  banana: `<path d="M5 6 C4 13 8 19.5 15.5 20 C18.5 20.2 20.8 19 21.5 17.8 C18 18.4 13.5 17.5 10.5 14 C8.3 11.5 7.3 8.6 7.2 5.8 Z"
-    fill="#ffd93a" stroke="#c99a00" stroke-width="1.2" stroke-linejoin="round"/>
-    <path d="M9 9.5 C9.6 12.5 12 15.6 16 17.2" fill="none" stroke="#fff6b0" stroke-width="1.3" stroke-linecap="round"/>
-    <path d="M5 6 L4.6 3.6 L7.3 3.4 L7.2 5.8" fill="#7a5a1a"/>`,
+  // ---- Items (in-race item button; the pucks and the jet are drawn in CSS). Keys are the internal names:
+  // mushroom = Nitro, banana = Goo, star = Super (build 79) ----
+  mushroom: `<rect x="7" y="6.5" width="10" height="14.5" rx="2.5" fill="#2a7bff" stroke="#fff" stroke-width="1.2"/>
+    <rect x="9.5" y="2.8" width="5" height="3.4" rx="1" fill="#cfd3dc" stroke="#fff" stroke-width="1"/>
+    <path d="M13.2 8.6 L9.6 14.2 H12 L10.9 18.8 L14.6 12.8 H12.2 Z" fill="#ffd23a"/>`,
+  banana: `<path d="M3 16 C3 12.6 6.4 12 8 12.6 C9 10.2 13 9.6 14.6 11.6 C17 10.6 21 12 21 15 C21 18.4 17 19.6 12 19.6 C6.6 19.6 3 18.8 3 16 Z"
+    fill="#7fe03a" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle cx="8.6" cy="15.6" r="1.4" fill="#c8ff9a"/><circle cx="12.4" cy="15.2" r="0.8" fill="#c8ff9a"/><circle cx="15.5" cy="6.8" r="1.7" fill="#7fe03a" stroke="#fff" stroke-width="1"/>`,
   shield: `<path d="M12 2.5 L20 5.5 V11.5 C20 16.5 16.5 20 12 21.5 C7.5 20 4 16.5 4 11.5 V5.5 Z" fill="#5cc8ff" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/>
     <path d="M12 5 L17.5 7.2 V11.5 C17.5 15 15.3 17.6 12 18.9 Z" fill="#2f8fe0"/>
     <path d="M7 7.5 C7.5 6.8 8.4 6.4 9.2 6.1" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity="0.8"/>`,
-  star: `<path d="M12 2 L14.9 8.3 L21.8 9 L16.6 13.6 L18.1 20.4 L12 16.9 L5.9 20.4 L7.4 13.6 L2.2 9 L9.1 8.3 Z"
-    fill="#ffd23a" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/>
-    <rect x="9.6" y="10" width="1.4" height="3" rx="0.7" fill="#2a2b33"/><rect x="13" y="10" width="1.4" height="3" rx="0.7" fill="#2a2b33"/>`,
+  star: `<path d="M14.5 2 L5 13.6 H11 L9.4 22 L19 9.6 H13 Z" fill="#ffd23a" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/>`,
 
   // ---- Driver roles (AI personalities; not shown on the player's driver: a pick is looks only) ----
   'all-rounder': `<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/>

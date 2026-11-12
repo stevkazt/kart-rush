@@ -110,6 +110,8 @@ launcher repo later. The LAN server above still works for quick testing (no offl
 
 16. **Only the chase camera eases `speedFx` and the FOV (72.16).** Another camera (podium, shots) must clear them itself, or a boosted finish stays blurred. Scripted cameras: near race speed, position and aim on smooth curves; stepping the aim between samples and 82 m/s read as "laggy" at a steady 60 fps.
 
+17. **A rail seam is still a wall (78.14).** `railSnag` gives the speed back, so it needs the same climb cap as a real rail hit: without it a kart nosing into a box at the end of Harbour's Alley went 11 m up (22 m/s reproduced, 8.8 m high). `snag` events followed by a `flip up=1.00 wheels=0` reset with a large `h` are the sign.
+
 ## Testing
 ```bash
 dev/test.sh autopilot 80        # full race with button-style autopilot; prints lap log + STUCK events
@@ -119,14 +121,14 @@ dev/test.sh trace probe.js 40   # autopilot race + your probe script pushing lin
 dev/test.sh shots 300,860:3     # screenshots with the player parked at sample idx[:lane]
 dev/test.sh profile 8           # CPU profile, drawing off
 dev/test.sh cost                # draw calls + triangles at 10 spots round the lap (TRACK=...); watch for sudden jumps only: there is no triangle limit (see Open items); logged `fps` on the phone is the real check
-dev/test.sh cine                # screenshots of the opening shots and the podium
-dev/test.sh introcost           # draw calls + triangles while the opening shots run
+dev/test.sh cine                # screenshots of the opening shots and the podium (the opening shots are off: set `CFG.introShots` true first)
+dev/test.sh introcost           # draw calls + triangles while the opening shots run (same)
 dev/test.sh menuland            # frames with no draw while the kart lands on the home screen (boot + after a race), splash page states, idleFps
 OUT_DIR=x dev/test.sh viewswitch 390x680  # upright -> Settings -> Sideways -> back on the phone's Safari size: fails if the 3D scene can't draw
 OUT_DIR=x dev/test.sh ui 390x797:vertical  # every screen outside the race, upright (or `ui 390x797` = the phone's turned layout): buttons under 44 px, scrolling, off-screen, plus real taps through the menus
 dev/test.sh cup                 # the whole Grand Prix with races ended on the spot: tables, points, errors
 `shots` also takes cam@x/y/z/lx/ly/lz (a free camera, for aerial views)
-OUT_DIR=x dev/test.sh film 600  # bomb hit on the player, gore on, vertical 390x844: fake clock, 1 PNG + 1 film.jsonl row per 1/30 s (camera, slow-mo, eject, eyes, lens, blood)
+OUT_DIR=x dev/test.sh film 600  # bomb hit on the player, gore on (gore is out of the game since 79; only this test turns it on), vertical 390x844: fake clock, 1 PNG + 1 film.jsonl row per 1/30 s (camera, slow-mo, eject, eyes, lens, blood)
 python3 dev/film-report.py <dir> # fixed checks on that film (eye/skeleton on screen, phase times, landing spot, camera) + contact sheets <dir>/sheets
 TRACK=canyon dev/test.sh ...    # any mode on another track
 dev/sim/run.sh <dir> canyon:vertical:4 canyon:skilled:3  # accelerated bot races + summary (see the script); compare builds on the SAME race mix: single races vary a lot
@@ -157,10 +159,13 @@ check touch and feel.
 
 
 ## Open items (details in docs/history.md)
-- **NEWEST, START HERE: Moon Base and Deep Shaft's new song (build 78, pushed and live, `sw.js` v78; docs/tracks.md 'Moon Base').** The user tried the normal jumps and asked to push. Watch: all 8 AI resets in 4 bot races at 77.8 were on the Rim (idx 849-1006), player bot none; not looked into. User: low-gravity hops felt 'floaty in a bad way', so they are now normal jumps; the dust trail is 'worth' it and long enough; Moon Base's song 'did not bother me' (not much of a verdict); Deep Shaft's new song not noticed yet. Grand Prix is 7 races with Moon Base last. Test Lab is only in the debug menu. Items on a shortcut are still untested. Check `fps` in the first Moon Base race log.
+- **Build 79 is pushed and live (2026-11-11). The user is stopping work on this game** ('not that fun to play for me but I wanted to see how far I could get with an html game'). Before sharing it publicly: items renamed and redrawn away from Mario Kart's, gore and the age question removed (docs/systems.md, top). Not changed: no licence file, only tested on one iPhone.
+- **The opening shots are off (`CFG.introShots`, 78.13).** User: 'a good idea but it is bad executed and we can work on that later'. Each track's `intro` is kept; rework them when asked.
+- **NEWEST, START HERE: Harbour's Alley, Temple Run's first real fork, obstacles (build 78.15, uncommitted, NOT pushed; 78.15 fixed a bullet falling off the end of a cut; the public site is build 78; docs/tracks.md 'Forks and obstacles').** Owed by the user: phone verdicts on all three, and whether more tracks should get forks or obstacles. One cut per track is still the limit. AIs hit the Deep Shaft cart about 4 times a race.
+- **NEWEST, START HERE: Moon Base and Deep Shaft's new song (build 78, pushed and live, `sw.js` v78; docs/tracks.md 'Moon Base').** The user tried the normal jumps and asked to push. Watch: all 8 AI resets in 4 bot races at 77.8 were on the Rim (idx 849-1006), player bot none; not looked into. User: low-gravity hops felt 'floaty in a bad way', so they are now normal jumps; the dust trail is 'worth' it and long enough; Moon Base's song 'did not bother me' (not much of a verdict); Deep Shaft's new song is 'ok'. Grand Prix is 7 races with Moon Base last. Test Lab is only in the debug menu. Moon Base's `fps` in the user's races: 59.6-59.9.
 - **Build 77 (`sw.js` v77) contained:**
   - **Home screen landing fix: approved by the user.** `idleFps` is measured once per launch, first thing in main.js under the first loading splash (docs/history.md '76.5-76.8'). No 76.8+ race has been logged yet: check `idleFps` reads properly in the next one (60, or 30 in Low Power Mode).
-  - **Canyon's new song (Texas boogie in A major): the user says it's better. Frost's frozen stream (docs/tracks.md 'Shortcuts'): worth taking but too short; the user said to leave it as is on this track, so make later shortcuts longer.** Bananas and shells on the stream are untested.
+  - **Canyon's new song (Texas boogie in A major): the user says it's better. Frost's frozen stream (docs/tracks.md 'Shortcuts'): worth taking but too short; the user said to leave it as is on this track, so make later shortcuts longer.**
   - **Grand Prix (76.9, user's choice; Moon Base added 77.7): 7 races, Green Valley, Canyon, Frost, Harbour, Temple Run, Deep Shaft, Moon Base; Spiral Run is out of it but still in Single Race.** The saved best place carries over from the old 5-race cup. Driver tiles now show names.
   - **No triangle limit (user, 76.9): 'nothing tells if we need a limit on that yet'.** The old ~320k was only where the 72.11 trimming landed. The phone held 59.9 fps at 403k on Frost (76.4) and 59.8 at 430k on Canyon (75.7). Logged `fps` is the real check; `cost` only catches sudden jumps. Limits of the evidence: capped at 60, single races, one iPhone.
 - **NEWEST, START HERE: custom kart bodies, all 8 built (build 76, pushed and live; docs/systems.md 'Kart bodies'). The user chose: drivers and cars stay freely mixable, looks only; 'don't worry too much about tails'. The user: 'they look pretty good so far', complaints may come later. Canyon's worst spot is now 319k triangles (306k before). Next if wanted: Wheels tab.**

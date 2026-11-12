@@ -30,7 +30,7 @@ Black sky with Earth overhead, craters, glass tubes, a road floating over the vo
 - **Lower gravity on the jumps** would make it feel really different, but karts get airborne more easily. Try it with bots first. Not checked: whether gravity can differ per track without touching steering, which must not be retuned. If it can't be done cleanly, drop it.
 - **Falling off:** a road over a void needs falls that reset cleanly. Use the logic from the volcano (gotcha 15), and test with bots, since that's where the ~400-reset loop came from.
 
-## Alternative paths (design notes)
+## Alternative paths (design notes; built: 3 shortcuts and a fork, tracks.md 'Forks and obstacles')
 Why it isn't quick: the track is one closed spline. Progress, lap counting, WRONG WAY, the minimap, `nearestTrackIndex` and the AI line all assume it.
 
 Cheapest first step:

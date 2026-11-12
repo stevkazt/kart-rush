@@ -41,7 +41,7 @@ if (process.env.BODY) await send('Page.addScriptToEvaluateOnNewDocument', { sour
 if (mode === 'menuland') await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const rr = window.requestAnimationFrame.bind(window); window.__fr = []; window.__looks = [];
   window.requestAnimationFrame = (cb) => rr((t) => { cb(t); const a = document.getElementById('app'), c = a ? a.className : '?'; if (!c.includes('booted')) { const L = window.__looks.at(-1); if (L && L[0] === c) { L[1]++; L[2].push(Math.round(t)); } else window.__looks.push([c, 1, [Math.round(t)]]); } if (window.__r && window.__k) window.__fr.push([Math.round(t), window.__r.info.render.frame, +window.__k.body.position.y.toFixed(3), document.getElementById('app').classList.contains('booted') ? 1 : 0, window.__s.phase]); }); })()` });
 if (mode === 'film') { // gore on, phone-sized vertical view, and a clock the test drives (__manual() then __adv(ms) = one frame)
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('kartrush.gore', '1'); localStorage.setItem('kartrush.view', 'vertical');
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('kartrush.gorefilm', '1'); localStorage.setItem('kartrush.view', 'vertical');
     (() => { const rn = performance.now.bind(performance), rr = window.requestAnimationFrame.bind(window); let man = false, fake = 0, q = [];
       performance.now = () => (man ? fake : rn());
       window.requestAnimationFrame = (cb) => { if (man) { q.push(cb); return 1; } return rr((t) => (man ? q.push(cb) : cb(t))); };
@@ -208,7 +208,7 @@ if (mode === 'autopilot' || mode === 'trace') {
     await sleep(2500);
     // ITEMS=1: parked items on the road ahead (kart-local x, z; y = the ground under the kart) to judge their size
     if (process.env.ITEMS) await ev(`(() => { window.__parked?.forEach((m) => m.removeFromParent());
-      window.__parked = [['green', 2, 7], ['red', -2.5, 10], ['banana', 0.8, 5], ['banana', 3, 14], ['mushroom', -1, 18]].map(([kind, x, z]) =>
+      window.__parked = [['green', 2, 7], ['red', -2.5, 10], ['banana', 0.8, 5], ['banana', 3, 14], ['mushroom', -1, 18], ['blue', -3.5, 13]].map(([kind, x, z]) =>
         __spawn(kind, __k.group.localToWorld(__k.group.position.clone().set(x, -0.61, z)))); })()`);
     await sleep(300);
     const s = await send('Page.captureScreenshot');
