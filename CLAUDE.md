@@ -1,7 +1,7 @@
 # Kart Rush — handoff notes
 
 Mobile-first 3D kart racer (Mario Kart style). Vanilla JS + Three.js 0.160 + cannon-es 0.20, both from
-jsDelivr via the import map in `index.html`. No build step. The user plays it on an iPhone as a home-screen app **served from the Mac's LAN server** (`http://<LAN IP>:8000`), so local edits are live on the phone after a relaunch; don't push to GitHub unless asked (see Run).
+jsDelivr via the import map in `index.html`. No build step. The user plays it on an iPhone as a home-screen app **served from the Mac's LAN server** (`http://<LAN IP>:8000`), so local edits are live on the phone after a relaunch; pushing `main` deploys, so unapproved work lives on a pushed branch (see the Git section at the end).
 
 ## Run
 ```bash
@@ -181,4 +181,11 @@ check touch and feel.
 - Builds 37-39 are committed locally (HEAD cd8f031), **not pushed**, and not all phone-tested: 8 characters, Hex trickster AI, in-game keyboard, screen flip, settings fix, Rex (veteran look: only the visor flicker kept, scars removed on request), Pip chibi, Koda goggles.
 - Analyse the user's next 4-5 real races (checklist: "What to check" in history.md); watch ghost-on events, boxes per race, hits on the player.
 - Ideas awaiting the user's pick: throw items forwards/backwards, remove side rails, personalities that change (track specialists, rivalry, cup), bully items, landing after the canyon jump.
-- Keep the user's feedback rules: don't retune steering; AI personalities fixed per name; drivers are looks only for the player; push only when asked.
+- Keep the user's feedback rules: don't retune steering; AI personalities fixed per name; drivers are looks only for the player; only approved work goes to `main` (pushing it deploys).
+
+## Git: always synced with GitHub
+- Commit after every verified change and push right after: nothing should exist only on this Mac at the end of a session (no unpushed commits, no forgotten uncommitted work).
+- `main` only gets work the user has approved. Anything not approved yet goes on its own branch (e.g. `wip/<topic>`), which is pushed to GitHub too. Merge into `main` and push only after the user's OK. Where pushing `main` deploys a live site, this is what keeps unapproved work off it.
+- Never commit secrets (.env, keys, tokens, passwords, credentials): check `git status` and the diff before each commit and keep them in `.gitignore`.
+- Never force-push or rewrite `main` without the user's explicit OK.
+- If the repo has no GitHub remote, say so and ask before creating one (private by default).
