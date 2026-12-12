@@ -184,7 +184,15 @@ check touch and feel.
 
 ## Git: always synced with GitHub
 - Commit after every verified change and push right after: nothing should exist only on this Mac at the end of a session (no unpushed commits, no forgotten uncommitted work).
-- `main` only gets work the user has approved. Anything not approved yet goes on its own branch (e.g. `wip/<topic>`), which is pushed to GitHub too. Merge into `main` and push only after the user's OK. Where pushing `main` deploys a live site, this is what keeps unapproved work off it.
+- Push your work to your own branch (e.g. `wip/<topic>`), never to `main`. It reaches `main` only through a pull request that the user merges (see "Pull requests" below). Where `main` deploys a live site, this is what keeps unapproved work off it.
 - Never commit secrets (.env, keys, tokens, passwords, credentials): check `git status` and the diff before each commit and keep them in `.gitignore`.
 - Never force-push or rewrite `main` without the user's explicit OK.
 - If the repo has no GitHub remote, say so and ask before creating one (private by default).
+
+## Pull requests (always)
+- Never push to `main` and never merge anything yourself. Work on your own branch and open a pull request into `main`.
+- The user (Johann) reviews and merges every PR by hand from the GitHub app.
+- Write the PR title and description in plain, non-technical English that he can read and approve quickly. Keep it short and cover:
+  - What changed and why, in a few sentences.
+  - How to check it (what to open, tap or try).
+  - Anything risky or that needs his action, such as a deploy, a setting or a data change. Write "Nothing" if there is none.
